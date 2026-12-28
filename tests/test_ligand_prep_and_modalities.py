@@ -31,7 +31,7 @@ def test_load_ppi_and_small_molecule_benchmark_configs() -> None:
     assert lig.ligand_resname == "BEN"
     assert lig.ligand_charge == 1
     assert lig.ligand_ff == "gaff2"
-    assert lig.cofactor_resnames == ["CA"]
+    assert lig.cofactor_resnames == []
     assert lig.validate() == []
 
 
