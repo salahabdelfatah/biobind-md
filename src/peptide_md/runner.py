@@ -246,13 +246,22 @@ def run_checked(
     return combined
 
 
-def detect_gpu_available() -> bool:
-    """Return True if an NVIDIA GPU is accessible via nvidia-smi."""
+def detect_gpu_available(gmx_bin: str | None = None) -> bool:
+    """Return True if an NVIDIA GPU is accessible and (when given) `gmx_bin` has GPU support."""
     smi = shutil.which("nvidia-smi")
     if not smi:
         return False
     probe = subprocess.run([smi], capture_output=True, text=True)
-    return probe.returncode == 0
+    if probe.returncode != 0:
+        return False
+    if gmx_bin is not None:
+        vprobe = subprocess.run([gmx_bin, "--version"], capture_output=True, text=True)
+        ver_text = (vprobe.stdout or "") + "\n" + (vprobe.stderr or "")
+        if vprobe.returncode != 0 or not re.search(
+            r"GPU support:\s*(?!disabled\b)\S+", ver_text, re.IGNORECASE
+        ):
+            return False
+    return True
 
 
 def resolve_pdb2gmx_termini_inputs(
@@ -423,7 +432,7 @@ def prepare_system(
         )
         run_checked([gmx_bin, "mdrun", "-v", "-deffnm", "em"], cwd=rdir, log_path=logs / "07_em.log")
 
-        gpu_flags = ["-nb", "gpu", "-pme", "gpu", "-update", "gpu"] if detect_gpu_available() else []
+        gpu_flags = ["-nb", "gpu", "-pme", "gpu", "-update", "gpu"] if detect_gpu_available(gmx_bin) else []
         run_checked(
             [gmx_bin, "grompp", "-f", str(mdp_files["nvt"]), "-c", "em.gro",
              "-r", "em.gro", "-p", "topol.top", "-o", "nvt.tpr"],
@@ -585,7 +594,7 @@ def prepare_protein_ligand_system(
             log_path=logs / "07b_make_ndx_tc.log",
         )
 
-        gpu_flags = ["-nb", "gpu", "-pme", "gpu", "-update", "gpu"] if detect_gpu_available() else []
+        gpu_flags = ["-nb", "gpu", "-pme", "gpu", "-update", "gpu"] if detect_gpu_available(gmx_bin) else []
         run_checked(
             [gmx_bin, "grompp", "-f", str(mdp_files["nvt"]), "-c", "em.gro",
              "-r", "em.gro", "-p", "topol.top", "-n", "tc_groups.ndx", "-o", "nvt.tpr"],
@@ -653,7 +662,7 @@ def run_or_resume_production(
         cpt_dump = run_checked([gmx_bin, "dump", "-cp", str(prod_cpt)], cwd=rdir)
         current_ns = parse_gmx_dump_checkpoint_step(cpt_dump) * dt_ps / 1000.0
 
-    gpu = detect_gpu_available() if use_gpu is None else bool(use_gpu)
+    gpu = detect_gpu_available(gmx_bin) if use_gpu is None else bool(use_gpu)
     if current_ns < cfg.md.production_ns - 1e-6:
         cmd: list[str | Path] = [
             gmx_bin, "mdrun", "-s", "md_prod.tpr", "-deffnm", "md_prod",
