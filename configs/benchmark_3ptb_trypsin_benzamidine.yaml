@@ -1,0 +1,54 @@
+# Public Protein-Small-Molecule Chemistry benchmark: Beta-Trypsin + Ca2+ + Benzamidine (PDB 3PTB)
+# Standard fast small-molecule ligand validation anchored by the S1 pocket Asp189 salt bridge.
+model_name: "3PTB_Trypsin_Benzamidine"
+pdb_id: "3PTB"
+ligand_type: "small_molecule"
+ligand_resname: "BEN"
+ligand_charge: 1
+ligand_ff: "gaff2"
+
+receptor_chains: ["A"]
+ligand_chains: []
+receptor_molecules: ["Protein_chain_A"]
+ligand_molecules: ["BEN"]
+cofactor_resnames: ["CA"]
+trim_regions: {}
+
+md:
+  force_field: "amber99sb-ildn"
+  water_model: "tip3p"
+  temperature_k: 300.0
+  ionic_strength_m: 0.15
+  cation: "K"
+  anion: "CL"
+  box_padding_nm: 1.2
+  box_type: "cubic"
+  production_ns: 20.0
+  dt_ps: 0.002
+  save_interval_ps: 10.0
+  random_seed: 202601
+
+analysis:
+  equil_discard_ns: 4.0
+  analysis_begin_ns: 4.0
+  analysis_end_ns: 20.0
+  interaction_spacing_ns: 0.2
+  mmpbsa_spacing_ns: 0.4
+  mmpbsa_sensitivity_spacing_ns: 0.8
+  block_length_ns: 2.0
+  bootstrap_resamples: 2000
+  random_seed: 20260801
+  gb_model: 5
+  gb_radii: 3
+  internal_dielectric: 1.0
+  external_dielectric: 78.5
+  surface_tension: 0.0072
+  surface_offset: 0.0
+  run_pb_sensitivity: true
+  pb_grid_scale: 2.0
+  pb_fill_ratio: 4.0
+  contact_cutoff_a: 4.5
+  expected_hotspots:
+    - "A:ASP:189"
+    - "A:SER:190"
+    - "A:GLY:219"

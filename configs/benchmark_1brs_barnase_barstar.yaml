@@ -1,0 +1,53 @@
+# Public Protein-Protein Interaction (PPI) benchmark: Barnase (Chain A) - Barstar (Chain D) (PDB 1BRS)
+# Classic electrostatically driven PPI complex with experimentally validated interface hotspots.
+model_name: "1BRS_Barnase_Barstar"
+pdb_id: "1BRS"
+ligand_type: "protein"
+
+receptor_chains: ["A"]
+ligand_chains: ["D"]
+receptor_molecules: ["Protein_chain_A"]
+ligand_molecules: ["Protein_chain_D"]
+cofactor_resnames: []
+trim_regions: {}
+
+md:
+  force_field: "charmm36m"
+  water_model: "tip3p"
+  temperature_k: 300.0
+  ionic_strength_m: 0.15
+  cation: "K"
+  anion: "CL"
+  box_padding_nm: 1.2
+  box_type: "cubic"
+  production_ns: 20.0
+  dt_ps: 0.002
+  save_interval_ps: 10.0
+  random_seed: 202601
+
+analysis:
+  equil_discard_ns: 4.0
+  analysis_begin_ns: 4.0
+  analysis_end_ns: 20.0
+  interaction_spacing_ns: 0.2
+  mmpbsa_spacing_ns: 0.4
+  mmpbsa_sensitivity_spacing_ns: 0.8
+  block_length_ns: 2.0
+  bootstrap_resamples: 2000
+  random_seed: 20260801
+  gb_model: 5
+  gb_radii: 3
+  internal_dielectric: 1.0
+  external_dielectric: 78.5
+  surface_tension: 0.0072
+  surface_offset: 0.0
+  run_pb_sensitivity: true
+  pb_grid_scale: 2.0
+  pb_fill_ratio: 4.0
+  contact_cutoff_a: 4.5
+  expected_hotspots:
+    - "A:ARG:59"
+    - "A:ARG:87"
+    - "A:HIS:102"
+    - "D:ASP:35"
+    - "D:ASP:39"

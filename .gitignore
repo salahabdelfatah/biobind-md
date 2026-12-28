@@ -1,0 +1,37 @@
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Molecular dynamics trajectories, topologies, checkpoints & temporary backups
+*.xtc
+*.trr
+*.tpr
+*.cpt
+*.edr
+*.gro
+*.log
+*.tng
+*.xvg
+*.ndx
+*.top
+*.itp
+#*#
+mdout.mdp
+_GMXMMPBSA_*
+
+# Scratch & outputs
+work/
+results/
+tmp/
+.ipynb_checkpoints/
+.DS_Store
+Thumbs.db

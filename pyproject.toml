@@ -1,0 +1,71 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "biobind-md"
+version = "0.1.0"
+description = "Reproducible GPU GROMACS setup, PBC stability, free-energy landscape, ProLIF, and MM/GBSA-PBSA validation toolkit for protein-peptide, PPI, and protein-small-molecule complexes."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [
+  { name = "Salah Abdelfatah Mostafa" },
+]
+keywords = [
+  "molecular-dynamics",
+  "gromacs",
+  "peptide-design",
+  "mmgbsa",
+  "free-energy-landscape",
+  "computational-biophysics",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Intended Audience :: Science/Research",
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Topic :: Scientific/Engineering :: Bio-Informatics",
+  "Topic :: Scientific/Engineering :: Chemistry",
+]
+dependencies = [
+  "numpy>=1.24",
+  "pandas>=2.0",
+  "scipy>=1.11",
+  "matplotlib>=3.8",
+  "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+bio = [
+  "MDAnalysis>=2.7",
+  "biopython>=1.83",
+  "prolif>=2.0",
+  "rdkit>=2024.3",
+]
+dev = [
+  "pytest>=8.0",
+  "ruff>=0.6",
+]
+
+[project.urls]
+Homepage = "https://github.com/salahabdelfatah/biobind-md"
+Repository = "https://github.com/salahabdelfatah/biobind-md"
+
+[project.scripts]
+biobind-md = "peptide_md.cli:main"
+peptide-md = "peptide_md.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
