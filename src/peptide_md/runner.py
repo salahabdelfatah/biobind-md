@@ -10,6 +10,7 @@ import subprocess
 import tarfile
 from typing import Any
 import urllib.request
+import zipfile
 
 from peptide_md.config import MDRunConfig, PipelineConfig
 from peptide_md.parsers import (
@@ -342,25 +343,38 @@ def ensure_force_field(
     if gmxlib and (Path(gmxlib) / ff_folder).is_dir():
         return
 
-    urls = (
-        "https://mackerell.umaryland.edu/download.php?filename=CHARMM_ff_params_files/charmm36-jul2022.ff.tgz",
-        "http://mackerell.umaryland.edu/download.php?filename=CHARMM_ff_params_files/charmm36-jul2022.ff.tgz",
+    cache_ff = Path.home() / ".cache" / "biobind-md" / ff_folder
+    if (cache_ff / "forcefield.itp").is_file():
+        _link_or_copy_dir(cache_ff, local_ff)
+        return
+
+    sources = (
+        ("tgz", "https://mackerell.umaryland.edu/download.php?filename=CHARMM_ff_params_files/charmm36-jul2022.ff.tgz"),
+        ("tgz", "http://mackerell.umaryland.edu/download.php?filename=CHARMM_ff_params_files/charmm36-jul2022.ff.tgz"),
+        ("zip", "https://raw.githubusercontent.com/CornyC/Osmotic_pressure_simulations_w_Gromacs_pull_code/main/charmm36-jul2022.ff.zip"),
     )
-    tgz_path = work_dir / "charmm36-jul2022.ff.tgz"
     last_err: Exception | None = None
-    for url in urls:
+    for fmt, url in sources:
+        arc_path = work_dir / f"charmm36-jul2022.ff.{fmt}"
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (peptide-md-suite)"})
-            with urllib.request.urlopen(req, timeout=120) as resp, tgz_path.open("wb") as out_f:
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (biobind-md)"})
+            with urllib.request.urlopen(req, timeout=45) as resp, arc_path.open("wb") as out_f:
                 shutil.copyfileobj(resp, out_f)
-            with tarfile.open(tgz_path, "r:gz") as tf:
-                tf.extractall(path=work_dir)
-            tgz_path.unlink(missing_ok=True)
-            if local_ff.is_dir():
+            if fmt == "tgz":
+                with tarfile.open(arc_path, "r:gz") as tf:
+                    tf.extractall(path=work_dir)
+            else:
+                with zipfile.ZipFile(arc_path, "r") as zf:
+                    zf.extractall(path=work_dir)
+            arc_path.unlink(missing_ok=True)
+            if (local_ff / "forcefield.itp").is_file():
+                cache_ff.parent.mkdir(parents=True, exist_ok=True)
+                if not cache_ff.exists():
+                    shutil.copytree(local_ff, cache_ff)
                 return
         except Exception as exc:  # pragma: no cover - network fallback
             last_err = exc
-            tgz_path.unlink(missing_ok=True)
+            arc_path.unlink(missing_ok=True)
 
     raise RuntimeError(
         f"Could not auto-download {ff_folder}. Download charmm36-jul2022.ff.tgz from "
@@ -403,6 +417,7 @@ def prepare_system(
             stdin_ter = resolve_pdb2gmx_termini_inputs(in_pdb, rdir, gmx_bin, ff_name, water)
             pdb2gmx_cmd.append("-ter")
         run_checked(pdb2gmx_cmd, cwd=rdir, stdin_text=stdin_ter, log_path=logs / "01_pdb2gmx.log")
+        print(f"[{cfg.model_name}] 1/4 pdb2gmx complete ({ff_name})", flush=True)
 
         run_checked(
             [gmx_bin, "editconf", "-f", "processed.gro", "-o", "boxed.gro",
@@ -431,14 +446,17 @@ def prepare_system(
             cwd=rdir, log_path=logs / "06_grompp_em.log",
         )
         run_checked([gmx_bin, "mdrun", "-v", "-deffnm", "em"], cwd=rdir, log_path=logs / "07_em.log")
+        use_gpu = detect_gpu_available(gmx_bin)
+        print(f"[{cfg.model_name}] 2/4 Solvation, ions & EM complete | starting NVT/NPT (GPU={use_gpu})", flush=True)
 
-        gpu_flags = ["-nb", "gpu", "-pme", "gpu", "-update", "gpu"] if detect_gpu_available(gmx_bin) else []
+        gpu_flags = ["-nb", "gpu", "-pme", "gpu", "-update", "gpu"] if use_gpu else []
         run_checked(
             [gmx_bin, "grompp", "-f", str(mdp_files["nvt"]), "-c", "em.gro",
              "-r", "em.gro", "-p", "topol.top", "-o", "nvt.tpr"],
             cwd=rdir, log_path=logs / "08_grompp_nvt.log",
         )
         run_checked([gmx_bin, "mdrun", "-deffnm", "nvt", *gpu_flags], cwd=rdir, log_path=logs / "09_nvt.log")
+        print(f"[{cfg.model_name}] 3/4 NVT equilibration complete | starting NPT", flush=True)
 
         run_checked(
             [gmx_bin, "grompp", "-f", str(mdp_files["npt"]), "-c", "nvt.gro",
@@ -446,6 +464,7 @@ def prepare_system(
             cwd=rdir, log_path=logs / "10_grompp_npt.log",
         )
         run_checked([gmx_bin, "mdrun", "-deffnm", "npt", *gpu_flags], cwd=rdir, log_path=logs / "11_npt.log")
+        print(f"[{cfg.model_name}] 4/4 NPT equilibration complete", flush=True)
 
     return npt_gro
 
@@ -496,6 +515,7 @@ def prepare_protein_ligand_system(
             stdin_ter = resolve_pdb2gmx_termini_inputs(in_rec, rdir, gmx_bin, ff_name, water)
             pdb2gmx_cmd.append("-ter")
         run_checked(pdb2gmx_cmd, cwd=rdir, stdin_text=stdin_ter, log_path=logs / "01_pdb2gmx.log")
+        print(f"[{cfg.model_name}] 1/4 pdb2gmx complete ({ff_name})", flush=True)
 
         if prebuilt_ligand_dir is not None:
             pdir = Path(prebuilt_ligand_dir)
@@ -664,6 +684,10 @@ def run_or_resume_production(
 
     gpu = detect_gpu_available(gmx_bin) if use_gpu is None else bool(use_gpu)
     if current_ns < cfg.md.production_ns - 1e-6:
+        print(
+            f"[{cfg.model_name}] Running production MD: {current_ns:.2f} -> {cfg.md.production_ns:.2f} ns (GPU={gpu})",
+            flush=True,
+        )
         cmd: list[str | Path] = [
             gmx_bin, "mdrun", "-s", "md_prod.tpr", "-deffnm", "md_prod",
             "-cpt", "15", "-maxh", f"{max_hours}", "-v",
@@ -673,6 +697,7 @@ def run_or_resume_production(
         if gpu:
             cmd.extend(["-nb", "gpu", "-pme", "gpu", "-update", "gpu"])
         run_checked(cmd, cwd=rdir, log_path=logs / "13_mdrun_prod.log")
+        print(f"[{cfg.model_name}] Production MD chunk finished", flush=True)
 
     prod_xtc = rdir / "md_prod.xtc"
     if not prod_xtc.is_file():
