@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path
 import re
+import shutil
 from typing import Any
 
 from peptide_md.runner import run_checked
@@ -237,6 +238,42 @@ def inject_ligand_into_topol(
     return top_file
 
 
+def _normalize_ligand_resname(gro_path: Path, itp_path: Path, resname: str) -> None:
+    """Force consistent ligand residue naming in ACPYPE .gro and .itp files."""
+    res = resname.strip().upper()[:5] or "LIG"
+    # Update .gro columns 5..10 (residue name field) on every atom line
+    title, atom_lines, box_line = _parse_gro_sections(gro_path)
+    norm_atoms = [ln[:5] + f"{res:<5}" + ln[10:] for ln in atom_lines]
+    gro_path.write_text("\n".join([title, f"{len(norm_atoms):5d}", *norm_atoms, box_line]) + "\n", encoding="utf-8")
+
+    # Update [ atoms ] residue column (4th token) in .itp
+    sec_re = re.compile(r"^\s*\[\s*([A-Za-z0-9_]+)\s*\]")
+    in_atoms = False
+    out_lines: list[str] = []
+    for ln in itp_path.read_text(encoding="utf-8", errors="replace").splitlines():
+        m = sec_re.match(ln)
+        if m:
+            in_atoms = m.group(1).lower() == "atoms"
+            out_lines.append(ln)
+            continue
+        if in_atoms:
+            code, *comment = ln.split(";", 1)
+            toks = code.split()
+            if len(toks) >= 7 and toks[0].isdigit():
+                toks[3] = res
+                rebuilt = (
+                    f"{int(toks[0]):6d} {toks[1]:>6s} {int(toks[2]):5d} {toks[3]:<5s} "
+                    f"{toks[4]:>5s} {int(toks[5]):5d} {toks[6]:>10s}"
+                    + (" " + " ".join(toks[7:]) if len(toks) > 7 else "")
+                )
+                if comment:
+                    rebuilt += " ;" + comment[0]
+                out_lines.append(rebuilt)
+                continue
+        out_lines.append(ln)
+    itp_path.write_text("\n".join(out_lines) + "\n", encoding="utf-8")
+
+
 def parameterize_ligand_acpype(
     ligand_input: str | Path,
     out_dir: str | Path,
@@ -247,29 +284,38 @@ def parameterize_ligand_acpype(
 ) -> dict[str, Path]:
     """Generate GROMACS ligand topology and coordinates using ACPYPE/AmberTools.
 
-    If `ligand_input` is a `.pdb` and RDKit is available, hydrogens are added cleanly
-    and exported to `.sdf` before invoking `acpype`.
+    If `ligand_input` is a `.pdb`, prefers OpenBabel (`-p 7.4`) to assign physiological
+    protonation & bond orders cleanly before invoking `acpype`, falling back to RDKit.
     """
     src = Path(ligand_input).resolve()
     target_dir = Path(out_dir).resolve()
     target_dir.mkdir(parents=True, exist_ok=True)
-    basename = resname.strip() or "LIG"
+    basename = resname.strip().upper() or "LIG"
 
     acpype_input = src
     if src.suffix.lower() == ".pdb":
-        try:
-            from rdkit import Chem
-
-            mol = Chem.MolFromPDBFile(str(src), removeHs=False, sanitize=True)
-            if mol is not None:
-                mol_h = Chem.AddHs(mol, addCoords=True)
-                sdf_path = target_dir / f"{basename}_withH.sdf"
-                writer = Chem.SDWriter(str(sdf_path))
-                writer.write(mol_h)
-                writer.close()
+        sdf_path = target_dir / f"{basename}_withH.sdf"
+        if shutil.which("obabel") is not None:
+            run_checked(
+                ["obabel", "-ipdb", str(src), "-osdf", "-O", str(sdf_path), "-p", "7.4"],
+                cwd=target_dir,
+                log_path=target_dir / "obabel_protonate.log",
+            )
+            if sdf_path.is_file() and sdf_path.stat().st_size > 0:
                 acpype_input = sdf_path
-        except ImportError:
-            pass
+        if acpype_input == src:
+            try:
+                from rdkit import Chem
+
+                mol = Chem.MolFromPDBFile(str(src), removeHs=False, sanitize=True)
+                if mol is not None:
+                    mol_h = Chem.AddHs(mol, addCoords=True)
+                    writer = Chem.SDWriter(str(sdf_path))
+                    writer.write(mol_h)
+                    writer.close()
+                    acpype_input = sdf_path
+            except ImportError:
+                pass
 
     cmd = [
         "acpype",
@@ -295,6 +341,8 @@ def parameterize_ligand_acpype(
     posre = next(acpype_dir.glob("posre_*.itp"), None)
     if gro is None or itp is None:
         raise FileNotFoundError(f"Missing *_GMX.gro or *_GMX.itp in {acpype_dir}")
+
+    _normalize_ligand_resname(gro, itp, basename)
 
     result: dict[str, Path] = {"gro": gro, "itp": itp}
     if posre is not None:

@@ -566,6 +566,7 @@ def prepare_protein_ligand_system(
             ),
             posre_itp_name=posre_name,
         )
+        print(f"[{cfg.model_name}] 2/5 Ligand {resname} parameterized ({cfg.ligand_ff}) & merged", flush=True)
 
         run_checked(
             [gmx_bin, "editconf", "-f", "complex.gro", "-o", "boxed.gro",
@@ -614,13 +615,16 @@ def prepare_protein_ligand_system(
             log_path=logs / "07b_make_ndx_tc.log",
         )
 
-        gpu_flags = ["-nb", "gpu", "-pme", "gpu", "-update", "gpu"] if detect_gpu_available(gmx_bin) else []
+        use_gpu = detect_gpu_available(gmx_bin)
+        print(f"[{cfg.model_name}] 3/5 Solvation, ions & EM complete | starting NVT/NPT (GPU={use_gpu})", flush=True)
+        gpu_flags = ["-nb", "gpu", "-pme", "gpu", "-update", "gpu"] if use_gpu else []
         run_checked(
             [gmx_bin, "grompp", "-f", str(mdp_files["nvt"]), "-c", "em.gro",
              "-r", "em.gro", "-p", "topol.top", "-n", "tc_groups.ndx", "-o", "nvt.tpr"],
             cwd=rdir, log_path=logs / "08_grompp_nvt.log",
         )
         run_checked([gmx_bin, "mdrun", "-deffnm", "nvt", *gpu_flags], cwd=rdir, log_path=logs / "09_nvt.log")
+        print(f"[{cfg.model_name}] 4/5 NVT equilibration complete | starting NPT", flush=True)
 
         run_checked(
             [gmx_bin, "grompp", "-f", str(mdp_files["npt"]), "-c", "nvt.gro",
@@ -628,6 +632,7 @@ def prepare_protein_ligand_system(
             cwd=rdir, log_path=logs / "10_grompp_npt.log",
         )
         run_checked([gmx_bin, "mdrun", "-deffnm", "npt", *gpu_flags], cwd=rdir, log_path=logs / "11_npt.log")
+        print(f"[{cfg.model_name}] 5/5 NPT equilibration complete", flush=True)
 
     return npt_gro
 

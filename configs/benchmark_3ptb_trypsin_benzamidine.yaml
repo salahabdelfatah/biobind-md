@@ -11,7 +11,8 @@ receptor_chains: ["A"]
 ligand_chains: []
 receptor_molecules: ["Protein_chain_A"]
 ligand_molecules: ["BEN"]
-cofactor_resnames: ["CA"]
+# Crystallographic CA is excluded prior to amber99sb-ildn pdb2gmx (CA is in ions.itp, >20 A from S1 pocket)
+cofactor_resnames: []
 trim_regions: {}
 
 md:
