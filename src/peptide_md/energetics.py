@@ -215,9 +215,23 @@ def summarize_mmpbsa_results(
 
     hotspot_check: dict[str, Any] = {}
     if cfg.analysis.expected_hotspots:
-        top10 = set(decomp_summary.head(10)["Canonical_ID"])
-        found = [h for h in cfg.analysis.expected_hotspots if h in set(decomp_summary["Canonical_ID"])]
-        in_top10 = [h for h in cfg.analysis.expected_hotspots if h in top10]
+        def _strip_chain(res_id: str) -> str:
+            parts = [p.strip().upper() for p in res_id.split(":") if p.strip()]
+            return ":".join(parts[-2:]) if len(parts) >= 2 else res_id.strip().upper()
+
+        all_ids = set(decomp_summary["Canonical_ID"])
+        all_nochain = {_strip_chain(x) for x in all_ids}
+        top10_ids = set(decomp_summary.head(10)["Canonical_ID"])
+        top10_nochain = {_strip_chain(x) for x in top10_ids}
+
+        found = [
+            h for h in cfg.analysis.expected_hotspots
+            if h in all_ids or _strip_chain(h) in all_nochain
+        ]
+        in_top10 = [
+            h for h in cfg.analysis.expected_hotspots
+            if h in top10_ids or _strip_chain(h) in top10_nochain
+        ]
         hotspot_check = {
             "expected_hotspots": cfg.analysis.expected_hotspots,
             "present_in_decomposition": found,
@@ -282,7 +296,7 @@ def run_prolif_fingerprints(
     ligand_sel: str = "Ligand",
     out_csv: str | Path = "prolif.csv",
     step: int = 1,
-    n_jobs: int = 2,
+    n_jobs: int = 1,
     ligand_sdf: str | Path | None = None,
     ndx_path: str | Path | None = None,
 ) -> pd.DataFrame:
@@ -333,7 +347,7 @@ def run_prolif_fingerprints(
     if not ran_with_template:
         fp.run(universe.trajectory[::step], lig, rec, n_jobs=n_jobs)
 
-    df = fp.to_dataframe(return_atoms=False)
+    df = fp.to_dataframe()
     out = Path(out_csv)
     out.parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(out)

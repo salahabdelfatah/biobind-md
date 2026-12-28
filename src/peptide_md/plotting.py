@@ -202,6 +202,7 @@ def plot_fel_2d(
 
     masked = np.ma.masked_invalid(grid)
     cf = ax.contourf(xx, yy, masked, levels=15, cmap="viridis_r")
+    ax.contour(xx, yy, masked, levels=10, colors="#1E293B", linewidths=0.45, alpha=0.45)
     cbar = fig.colorbar(cf, ax=ax)
     cbar.set_label("Free Energy $\\Delta G$ (kJ/mol)")
 

@@ -137,8 +137,27 @@ def compute_pca_fel(
     explained = var[:2] / max(float(var.sum()), 1e-12)
 
     pc1, pc2 = projections[:, 0], projections[:, 1]
-    hist, x_edges, y_edges = np.histogram2d(pc1, pc2, bins=int(bins))
-    prob = hist / max(float(hist.sum()), 1.0)
+    nb = int(bins)
+    x_span = max(float(pc1.max() - pc1.min()), 1e-6)
+    y_span = max(float(pc2.max() - pc2.min()), 1e-6)
+    x_edges = np.linspace(float(pc1.min()) - 0.12 * x_span, float(pc1.max()) + 0.12 * x_span, nb + 1)
+    y_edges = np.linspace(float(pc2.min()) - 0.12 * y_span, float(pc2.max()) + 0.12 * y_span, nb + 1)
+    x_centers = 0.5 * (x_edges[:-1] + x_edges[1:])
+    y_centers = 0.5 * (y_edges[:-1] + y_edges[1:])
+
+    try:
+        from scipy.stats import gaussian_kde
+
+        kde = gaussian_kde(np.vstack([pc1, pc2]))
+        gx, gy = np.meshgrid(x_centers, y_centers, indexing="ij")
+        dens = kde(np.vstack([gx.ravel(), gy.ravel()])).reshape(nb, nb)
+        prob = np.where(dens >= 0.015 * float(dens.max()), dens, 0.0)
+        total_p = float(prob.sum())
+        prob = prob / total_p if total_p > 0.0 else prob
+    except Exception:
+        hist, x_edges, y_edges = np.histogram2d(pc1, pc2, bins=nb)
+        prob = hist / max(float(hist.sum()), 1.0)
+
     k_b_kj_mol_k = 0.00831446261815324
     kbt = k_b_kj_mol_k * float(temperature_k)
 

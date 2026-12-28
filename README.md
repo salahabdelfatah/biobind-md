@@ -54,7 +54,44 @@ flowchart LR
 
 Rather than shipping private project files, the repository ships with a standalone validation benchmark targeting the canonical **MDM2–p53 transactivation peptide complex (`PDB 1YCR`, Kussie et al., *Science* 1996)** configured in [`configs/benchmark_1ycr_mdm2_p53.yaml`](configs/benchmark_1ycr_mdm2_p53.yaml).
 
-Why `1YCR`? Its binding energetics are anchored by a classic experimentally validated hydrophobic triad on Chain B (**`Phe19`**, **`Trp23`**, **`Leu26`**), making it an objective test of whether the workflow recovers genuine stabilizing hotspots, sustained native contacts $Q$, and sub-2 Å receptor-fitted pose stability without domain-specific tuning.
+Why `1YCR`? Its binding energetics are anchored by a classic experimentally validated hydrophobic triad on p53 Chain B (**`Phe19`**, **`Trp23`**, **`Leu26`**), making it an objective test of whether the workflow recovers genuine stabilizing hotspots, sustained native contacts $Q$, and sub-2 Å receptor-fitted pose stability without domain-specific tuning.
+
+### Verified `20 ns` GPU Benchmark Results (`CHARMM36m`, `4–20 ns` Production Window)
+
+| Structural & Energetic Metric | `biobind-md` Benchmark Result | Physical Validation |
+| :--- | :--- | :--- |
+| **Complex Backbone RMSD** | **`0.107 ± 0.019 nm`** (`1.07 Å`) | Crystal-tight backbone stability |
+| **Receptor-Fitted p53 Pose RMSD** | **`0.167 nm`** (`1.67 Å`; Welch $p = 0.085$) | Sub-2 Å pose retention, stationary |
+| **Native Contacts ($Q$)** | **`0.876`** (`87.6%`) · Chain A contact **`100.0%`** | Sustained native interface |
+| **Buried Surface Area (BSA)** | **`7.32 nm²`** (`732 Å²`) | Matches MDM2–p53 crystal interface |
+| **Intermolecular H-Bonds** | **`2.32`** (`Trp23–Leu54` ProLIF H-bond **`100.0%`**) | Recovers signature canonical H-bond |
+| **MM/GBSA $\Delta G_{\text{total}}$ (GB-OBC2)** | **`-39.16 kcal/mol`** (`95%` block CI: `[-41.40, -36.69]`) | $\tau = 0.83\text{ ns}$, $N_{\mathrm{eff}} \approx 19.8$, Welch $p = 0.080$ |
+| **Canonical Triad Recall (`Phe19`, `Trp23`, `Leu26`)** | **Ranks `#1`, `#2`, `#3` (`100%` Top-3 Recall)** | `Phe19: -5.99`, `Trp23: -3.69`, `Leu26: -3.65 kcal/mol` |
+
+<details>
+<summary><strong>Top 5 Per-Residue MM/GBSA Stabilizing Hotspots (Block-Bootstrapped 95% CIs)</strong></summary>
+
+| Rank | Residue | $\Delta G_{\text{res}}$ (kcal/mol) | 95% Block-Bootstrap CI (kcal/mol) | Role in MDM2–p53 Interface |
+| :---: | :--- | :---: | :---: | :--- |
+| **1** | **`p53 Phe19`** | **`-5.99`** | `[-6.36, -5.60]` | Core hydrophobic pocket anchor (`Ile61`/`Tyr67`) |
+| **2** | **`p53 Trp23`** | **`-3.69`** | `[-3.88, -3.52]` | Deep indole cleft + `100%` H-bond to `MDM2 Leu54` |
+| **3** | **`p53 Leu26`** | **`-3.65`** | `[-3.78, -3.53]` | C-terminal triad anchor (`His96` cleft) |
+| **4** | **`MDM2 Leu54`** | **`-3.09`** | `[-3.36, -2.84]` | Direct H-bond acceptor for `p53 Trp23` |
+| **5** | **`p53 Leu22`** | **`-3.08`** | `[-3.36, -2.83]` | Secondary helical hydrophobic contact |
+
+</details>
+
+| Stability Dashboard (`RMSD`, `RMSF`, `Rg`, `SASA`, `H-Bonds`) | Receptor-Fitted Pose RMSD, Min Distance & Native Contacts ($Q$) |
+| :---: | :---: |
+| ![1YCR Stability Dashboard](docs/figures/stability_dashboard.png) | ![1YCR Pose and Contacts](docs/figures/pose_and_contacts.png) |
+
+| 2D PCA Free-Energy Landscape (KDE) | p53 Secondary Structure Evolution (`gmx dssp`) |
+| :---: | :---: |
+| ![1YCR 2D FEL](docs/figures/1YCR_MDM2_p53_fel_2d.png) | ![1YCR DSSP](docs/figures/1YCR_MDM2_p53_dssp.png) |
+
+| Dynamic Cross-Correlation Matrix (`DCCM`) | Per-Residue MM/GBSA Energy Decomposition |
+| :---: | :---: |
+| ![1YCR DCCM](docs/figures/1YCR_MDM2_p53_dccm.png) | ![1YCR Energy Decomposition](docs/figures/1YCR_MDM2_p53_energy_decomposition.png) |
 
 ---
 
