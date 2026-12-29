@@ -95,6 +95,39 @@ Why `1YCR`? Its binding energetics are anchored by a classic experimentally vali
 
 ---
 
+## Protein–Protein Interaction (PPI) Benchmark: Barnase–Barstar (`PDB 1BRS`)
+
+To validate multi-chain **Protein–Protein Interaction (PPI)** dynamics, automated crystal heavy-atom sidechain repair (`PDBFixer`), domain cross-correlation (`DCCM`), and highly charged electrostatic interface decomposition, we ran **Barnase–Barstar (`PDB 1BRS`, Chains A & D)** for **`20 ns`** (`CHARMM36m`, `4–20 ns` production window):
+
+| Structural & Energetic Metric | `biobind-md` Benchmark Result | Physical Validation |
+| :--- | :--- | :--- |
+| **GROMOS Clustering (`0.20 nm` cutoff)** | **`1` single cluster (`100.0%` occupancy, `81/81` frames)** | Cohesive bound heterodimer ensemble |
+| **Barstar Secondary Structure (`gmx dssp`)** | **`43.5%` $\alpha$-Helix · `18.2%` $\beta$-Sheet** | Intact 4-helix / 3-strand fold across `4–20 ns` |
+| **2D PCA Free-Energy Landscape (KDE)** | **`58.8%` variance (`PC1 45.4% + PC2 13.4%`)** | Well-defined global free-energy minimum |
+| **Intermolecular Hydrogen Bonds** | **`8.6` mean interfacial H-bonds** | Matches canonical Barnase–Barstar H-bond network |
+| **ProLIF PPI Fingerprint (`88` channels)** | **`Anionic` salt bridges + `PiCation` (`Trp38–Arg59`) + `PiStacking` (`Tyr29–His102`)** | Full electrostatic & aromatic recognition |
+| **MM/GBSA $\Delta G_{\text{total}}$ (GB-OBC2)** | **`-59.78 kcal/mol`** (`95%` block CI: `[-71.03, -48.57]`) | High-affinity electrostatic PPI energetics |
+| **Canonical Hotspot Recall (`4/5 = 80%` Top-10)** | **`#1 Arg59` (`-10.73`), `#2 Arg83` (`-5.57`), `#4 Arg87` (`-4.67`), `#5 His102` (`-4.15`), `#8 Asp39` (`-3.21 kcal/mol`)** | Recovers Schreiber–Fersht PPI hotspot triad/network |
+
+<details>
+<summary><strong>1BRS Validation Figures (Per-Residue Hotspots, KDE 2D FEL, DSSP, DCCM, Pose/Contacts &amp; Stability Dashboard)</strong></summary>
+
+| Top-20 Per-Residue MM/GBSA Contributors | 2D PCA Free-Energy Landscape (KDE) |
+| :---: | :---: |
+| ![1BRS Energy Decomposition](docs/figures/1BRS/1BRS_Barnase_Barstar_energy_decomposition.png) | ![1BRS 2D FEL](docs/figures/1BRS/1BRS_Barnase_Barstar_fel_2d.png) |
+
+| Barstar Secondary Structure Evolution (`gmx dssp`) | Dynamic Cross-Correlation Matrix (`DCCM`) |
+| :---: | :---: |
+| ![1BRS DSSP](docs/figures/1BRS/1BRS_Barnase_Barstar_dssp.png) | ![1BRS DCCM](docs/figures/1BRS/1BRS_Barnase_Barstar_dccm.png) |
+
+| Receptor-Fitted Pose RMSD, Min Distance &amp; Native Contacts ($Q$) | Stability Dashboard (`RMSD`, `RMSF`, `Rg`, `SASA`, `H-Bonds`) |
+| :---: | :---: |
+| ![1BRS Pose and Contacts](docs/figures/1BRS/pose_and_contacts.png) | ![1BRS Stability Dashboard](docs/figures/1BRS/stability_dashboard.png) |
+
+</details>
+
+---
+
 ## Small-Molecule Chemistry Benchmark: Trypsin–Benzamidine (`PDB 3PTB`)
 
 To validate end-to-end **small-molecule parameterization (`OpenBabel -p 7.4` → `ACPYPE`/`GAFF2`/AM1-BCC)**, `.gro`/`.top` merging, two-group coupling (`Protein_BEN Non_Complex`), heavy-atom pose tracking, and PDB insertion-code parsing (`ALA:221A`), we ran the canonical **$\beta$-Trypsin–Benzamidine (`PDB 3PTB`)** benchmark for **`20 ns`** (`AMBER99SB-ILDN + GAFF2`, `4–20 ns` production window):
