@@ -128,11 +128,15 @@ def plot_stability_dashboard(
 
     ax_rmsf = fig.add_subplot(gs[0, 1])
     polish_axis(ax_rmsf)
+    is_atom_rmsf = any(
+        "Label" in rdf.columns and not rdf["Label"].astype(str).str.isdigit().all()
+        for rdf in all_rmsf.values()
+    )
     for idx, name in enumerate(names):
         rdf = all_rmsf[name]
         ax_rmsf.plot(rdf["Residue"], rdf["RMSF_LigandSelfFit_nm"], color=PALETTE[idx % len(PALETTE)], lw=1.5, label=name)
-    ax_rmsf.set_title("(b) Ligand C-alpha RMSF", loc="left", pad=8)
-    ax_rmsf.set_xlabel("Ligand residue index")
+    ax_rmsf.set_title("(b) Ligand Heavy-Atom RMSF" if is_atom_rmsf else "(b) Ligand C-alpha RMSF", loc="left", pad=8)
+    ax_rmsf.set_xlabel("Ligand heavy-atom index" if is_atom_rmsf else "Ligand residue index")
     ax_rmsf.set_ylabel("RMSF (nm)")
     ax_rmsf.set_ylim(bottom=0.0)
     ax_rmsf.legend(frameon=False, ncol=min(4, n_models), loc="best")

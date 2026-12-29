@@ -95,6 +95,35 @@ Why `1YCR`? Its binding energetics are anchored by a classic experimentally vali
 
 ---
 
+## Small-Molecule Chemistry Benchmark: Trypsin–Benzamidine (`PDB 3PTB`)
+
+To validate end-to-end **small-molecule parameterization (`OpenBabel -p 7.4` → `ACPYPE`/`GAFF2`/AM1-BCC)**, `.gro`/`.top` merging, two-group coupling (`Protein_BEN Non_Complex`), heavy-atom pose tracking, and PDB insertion-code parsing (`ALA:221A`), we ran the canonical **$\beta$-Trypsin–Benzamidine (`PDB 3PTB`)** benchmark for **`20 ns`** (`AMBER99SB-ILDN + GAFF2`, `4–20 ns` production window):
+
+| Structural & Energetic Metric | `biobind-md` Benchmark Result | Physical Validation |
+| :--- | :--- | :--- |
+| **Complex Backbone RMSD** | **`0.081 ± 0.011 nm`** (`0.81 Å`) | Crystal-tight protease backbone stability |
+| **Benzamidine Heavy-Atom Pose RMSD** | **`0.067 nm`** (`0.67 Å`; Welch $p = 0.338$) | Sub-1 Å S1-pocket lock, stationary |
+| **Native Contacts ($Q$)** | **`0.9999`** (`99.99%`) · Chain A contact **`100.0%`** | Complete S1-pocket contact retention |
+| **Buried Surface Area (BSA)** | **`1.95 nm²`** (`195 Å²`) | Tight aromatic S1 cleft burial |
+| **ProLIF Salt Bridge (`BEN ↔ Asp189`)** | **`Cationic 100%` · `HBDonor 100%` · `VdW 100%`** | Exact canonical amidinium–`Asp189` salt bridge |
+| **MM/GBSA $\Delta G_{\text{total}}$ (GB-OBC2)** | **`-23.76 kcal/mol`** (`95%` block CI: `[-24.09, -23.45]`) | $\tau = 0.40\text{ ns}$, $N_{\mathrm{eff}} = 41.0$, Welch $p = 0.940$ |
+| **Top Receptor Hotspots** | **`#1 Asp189` (`-7.56`), `#2 Ser190` (`-2.58`), `#3 Trp215` (`-1.92 kcal/mol`)** | Recovers S1 salt bridge, H-bond & aromatic wall |
+
+<details>
+<summary><strong>3PTB Validation Figures (KDE 2D FEL, Pose &amp; Native Contacts, Stability Dashboard, DCCM &amp; Energy Decomposition)</strong></summary>
+
+| 2D PCA Free-Energy Landscape (KDE) | Benzamidine Heavy-Atom Pose &amp; Native Contacts ($Q$) |
+| :---: | :---: |
+| ![3PTB 2D FEL](docs/figures/3PTB/3PTB_Trypsin_Benzamidine_fel_2d.png) | ![3PTB Pose and Contacts](docs/figures/3PTB/pose_and_contacts.png) |
+
+| Dynamic Cross-Correlation Matrix (`DCCM`) | Per-Residue MM/GBSA Energy Decomposition |
+| :---: | :---: |
+| ![3PTB DCCM](docs/figures/3PTB/3PTB_Trypsin_Benzamidine_dccm.png) | ![3PTB Energy Decomposition](docs/figures/3PTB/3PTB_Trypsin_Benzamidine_energy_decomposition.png) |
+
+</details>
+
+---
+
 ## Quickstart
 
 ### 1. Local Installation & Test Suite

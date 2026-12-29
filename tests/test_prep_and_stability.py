@@ -6,7 +6,13 @@ import pytest
 
 from peptide_md.config import load_config
 from peptide_md.energetics import resolve_parent_indices, write_mmpbsa_gb_input, write_mmpbsa_pb_input
-from peptide_md.prep import clean_and_prepare_pdb, compute_ca_rmsd_against_reference, inspect_pdb_inventory, kabsch_rmsd
+from peptide_md.prep import (
+    clean_and_prepare_pdb,
+    compute_ca_rmsd_against_reference,
+    inspect_pdb_inventory,
+    kabsch_rmsd,
+    repair_missing_heavy_atoms,
+)
 from peptide_md.runner import render_mdp_files
 from peptide_md.stability import (
     compute_pca_fel,
@@ -81,6 +87,10 @@ def test_clean_pdb_trims_signal_region_and_keeps_selected_cofactors(tmp_path: Pa
     )
     sc_records = [ln[:6].strip() for ln in sc_clean.read_text(encoding="utf-8").splitlines() if ln.strip()]
     assert sc_records == ["ATOM", "TER", "HETATM", "TER", "END"]
+
+    repaired = repair_missing_heavy_atoms(cleaned, tmp_path / "repaired.pdb")
+    assert repaired.is_file() and repaired.stat().st_size > 0
+    assert inspect_pdb_inventory(repaired)["chains"].keys() == inv["chains"].keys()
 
 
 def test_kabsch_rmsd_exact_under_rigid_rotation_and_translation(tmp_path: Path) -> None:

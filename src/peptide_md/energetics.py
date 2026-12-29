@@ -309,6 +309,26 @@ def run_prolif_fingerprints(
     import prolif as plf
 
     universe = mda.Universe(str(tpr_path), str(xtc_path))
+    # Populate elements from atomic masses so GAFF2/CGenFF ligands work with ProLIF/RDKit
+    try:
+        from MDAnalysis.topology.guessers import guess_atom_element
+
+        mass_table = [
+            (1.5, "H"), (11.5, "B"), (13.0, "C"), (15.0, "N"), (17.5, "O"),
+            (20.0, "F"), (23.5, "Na"), (25.0, "Mg"), (31.5, "P"), (33.5, "S"),
+            (37.0, "Cl"), (40.5, "Ca"), (81.0, "Br"), (130.0, "I"),
+        ]
+        elems = []
+        for atom in universe.atoms:
+            m = float(atom.mass)
+            el = next((sym for hi, sym in mass_table if m <= hi), None)
+            if el is None:
+                el = guess_atom_element(atom.name)
+            elems.append(el)
+        universe.add_TopologyAttr("elements", elems)
+    except Exception:
+        pass
+
     ndx_groups = _parse_ndx_groups(ndx_path) if ndx_path is not None and Path(ndx_path).is_file() else {}
 
     rec = (
@@ -338,14 +358,20 @@ def run_prolif_fingerprints(
                     lig,
                     rec,
                     n_jobs=n_jobs,
-                    converter_kwargs=({"inferrer": TemplateInferrer(template)}, {}),
+                    converter_kwargs=({"inferrer": TemplateInferrer(template), "force": True}, {"force": True}),
                 )
                 ran_with_template = True
         except Exception:
             ran_with_template = False
 
     if not ran_with_template:
-        fp.run(universe.trajectory[::step], lig, rec, n_jobs=n_jobs)
+        fp.run(
+            universe.trajectory[::step],
+            lig,
+            rec,
+            n_jobs=n_jobs,
+            converter_kwargs=({"force": True}, {"force": True}),
+        )
 
     df = fp.to_dataframe()
     out = Path(out_csv)

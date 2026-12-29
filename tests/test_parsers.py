@@ -58,6 +58,17 @@ def test_parse_residue_identifier_formats() -> None:
     assert r2["Chain"] == "A"
     assert r2["Canonical_ID"] == "A:PHE:19"
 
+    r3 = parse_residue_identifier("R::ALA:221:A")
+    assert r3["Role"] == "R"
+    assert r3["Chain"] is None
+    assert r3["Resname"] == "ALA"
+    assert r3["Resnum"] == 221
+    assert r3["Canonical_ID"] == "ALA:221A"
+
+    r4 = parse_residue_identifier("R:H:SER:100:B")
+    assert r4["Chain"] == "H"
+    assert r4["Canonical_ID"] == "H:SER:100B"
+
 
 def test_parse_delta_decomposition_and_total_energy_amber_and_charmm(tmp_path: Path) -> None:
     decomp = tmp_path / "FINAL_DECOMP_MMPBSA.csv"

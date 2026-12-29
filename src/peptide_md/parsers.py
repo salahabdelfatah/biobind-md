@@ -37,19 +37,34 @@ def parse_xvg(path: str | Path) -> np.ndarray:
 
 
 def parse_residue_identifier(label: str) -> dict[str, Any]:
-    """Parse gmx_MMPBSA residue identifiers such as 'R:A:TRP:23' or 'A:TRP:23'."""
-    parts = [p.strip() for p in str(label).strip().split(":") if p.strip()]
-    role = None
-    chain = None
-    if len(parts) == 4:
-        role, chain, resname, resnum_str = parts
-    elif len(parts) == 3:
-        if parts[0] in {"R", "L"}:
-            role, resname, resnum_str = parts
+    """Parse gmx_MMPBSA residue identifiers including optional chain and PDB insertion codes.
+
+    Handles formats such as 'L:B:TRP:23', 'A:PHE:19', 'R::ASP:189', and
+    insertion-code labels like 'R::ALA:221:A' or 'R:H:SER:100:B'.
+    """
+    raw_parts = [p.strip() for p in str(label).strip().split(":")]
+    role: str | None = None
+    chain: str | None = None
+    icode = ""
+
+    if len(raw_parts) == 5 and raw_parts[0] in {"R", "L"}:
+        role, chain_raw, resname, resnum_str, icode = raw_parts
+        chain = chain_raw or None
+    elif len(raw_parts) == 4:
+        if raw_parts[0] in {"R", "L"}:
+            role, chain_raw, resname, resnum_str = raw_parts
+            chain = chain_raw or None
         else:
-            chain, resname, resnum_str = parts
-    elif len(parts) == 2:
-        resname, resnum_str = parts
+            chain_raw, resname, resnum_str, icode = raw_parts
+            chain = chain_raw or None
+    elif len(raw_parts) == 3:
+        if raw_parts[0] in {"R", "L"}:
+            role, resname, resnum_str = raw_parts
+        else:
+            chain_raw, resname, resnum_str = raw_parts
+            chain = chain_raw or None
+    elif len(raw_parts) == 2:
+        resname, resnum_str = raw_parts
     else:
         raise ValueError(f"Unrecognized residue identifier format: {label!r}")
 
@@ -58,7 +73,8 @@ def parse_residue_identifier(label: str) -> dict[str, Any]:
     except ValueError as exc:
         raise ValueError(f"Invalid residue number in identifier {label!r}") from exc
 
-    canonical = f"{chain}:{resname}:{resnum}" if chain else f"{resname}:{resnum}"
+    res_tag = f"{resnum}{icode}"
+    canonical = f"{chain}:{resname}:{res_tag}" if chain else f"{resname}:{res_tag}"
     return {
         "Role": role,
         "Chain": chain,

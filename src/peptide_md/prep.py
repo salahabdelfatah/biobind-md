@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from pathlib import Path
+import shutil
+import subprocess
 from typing import Any
 import urllib.request
 
@@ -180,6 +182,55 @@ def clean_and_prepare_pdb(
     kept_lines.append("TER")
     kept_lines.append("END")
     out.write_text("\n".join(kept_lines) + "\n", encoding="utf-8")
+    return out
+
+
+def repair_missing_heavy_atoms(
+    pdb_path: str | Path,
+    output_pdb: str | Path,
+) -> Path:
+    """Reconstruct missing heavy sidechain/terminal atoms via PDBFixer when available.
+
+    Sets `missingResidues = {}` so crystallographic terminal tails or unmodeled
+    loops are never invented. Tries an in-process import first, then falls back
+    to the active `python` executable on `PATH` (for Colab/conda sidecar envs),
+    and finally copies the input unchanged if PDBFixer is not installed.
+    """
+    src = Path(pdb_path)
+    out = Path(output_pdb)
+    out.parent.mkdir(parents=True, exist_ok=True)
+
+    try:
+        from openmm.app import PDBFile
+        from pdbfixer import PDBFixer
+
+        fixer = PDBFixer(filename=str(src))
+        fixer.missingResidues = {}
+        fixer.findMissingAtoms()
+        fixer.addMissingAtoms()
+        with out.open("w", encoding="utf-8") as handle:
+            PDBFile.writeFile(fixer.topology, fixer.positions, handle, keepIds=True)
+        if out.is_file() and out.stat().st_size > 0:
+            return out
+    except ImportError:
+        py_bin = shutil.which("python")
+        if py_bin is not None:
+            script = (
+                "import sys; from pdbfixer import PDBFixer; from openmm.app import PDBFile; "
+                "f = PDBFixer(filename=sys.argv[1]); f.missingResidues = {}; "
+                "f.findMissingAtoms(); f.addMissingAtoms(); "
+                "PDBFile.writeFile(f.topology, f.positions, open(sys.argv[2], 'w'), keepIds=True)"
+            )
+            proc = subprocess.run(
+                [py_bin, "-c", script, str(src), str(out)],
+                capture_output=True,
+                text=True,
+            )
+            if proc.returncode == 0 and out.is_file() and out.stat().st_size > 0:
+                return out
+
+    if src.resolve() != out.resolve():
+        shutil.copy2(src, out)
     return out
 
 
